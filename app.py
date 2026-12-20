@@ -1,8 +1,14 @@
 ﻿import os
 import asyncio
 import websockets
+from http import HTTPStatus
 
 PORT = int(os.environ.get("PORT", 3000))
+
+def responder_http(connection, request):
+    if request.headers.get("Upgrade", "").lower() != "websocket":
+        return connection.respond(HTTPStatus.OK, "Deriv Relay US Online\n")
+    return None
 
 async def relay(client_ws):
     path = getattr(getattr(client_ws, "request", None), "path", "") or "/websockets/v3?app_id=1089"
@@ -18,11 +24,11 @@ async def relay(client_ws):
                 async for msg in deriv_ws:
                     await client_ws.send(msg)
             await asyncio.gather(c2d(), d2c())
-    except Exception:
-        pass
+    except Exception as e:
+        print("Erro relay:", e)
 
 async def main():
-    async with websockets.serve(relay, "0.0.0.0", PORT):
+    async with websockets.serve(relay, "0.0.0.0", PORT, process_request=responder_http):
         print(f"Deriv Relay US rodando na porta {PORT}")
         await asyncio.Future()
 
